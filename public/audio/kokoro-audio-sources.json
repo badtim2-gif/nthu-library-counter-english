@@ -1,7 +1,7 @@
 {
   "status": "approved-production",
   "generated_at": "2026-09-21T21:03:23+08:00",
-  "updated_at": "2026-11-25",
+  "updated_at": "2026-11-30",
   "license": "Apache-2.0",
   "model_cards": [
     "https://huggingface.co/hexgrad/Kokoro-82M",
@@ -25929,23 +25929,23 @@
       "model": "v1.1-zh",
       "voice": "zm_010",
       "speed": 0.9,
-      "applied_target_lufs": -20.82,
-      "sha256": "09fcd5722995158bfba34fac0a819c50b9a531aab49937ca3ca04bc8d4df93ea",
+      "applied_target_lufs": -20.69,
+      "sha256": "b58f3c745b2c5fb75a4d73411578f9b8b72fe2d28c8c18c6e615a882f2d3c17a",
       "technical": {
         "codec": "mp3",
         "sample_rate": 24000,
         "channels": 1,
         "bit_rate": 48000,
-        "duration_seconds": 10.275
+        "duration_seconds": 10.325
       },
       "loudness": {
-        "integrated_lufs": -22.43,
-        "true_peak_dbfs": -3.63,
-        "lra_lu": 3.2,
-        "threshold_lufs": -32.92
+        "integrated_lufs": -22.38,
+        "true_peak_dbfs": -3.82,
+        "lra_lu": 3.5,
+        "threshold_lufs": -32.76
       },
       "boundary_peaks": {
-        "leading_40ms": 1.4e-07,
+        "leading_40ms": 1.6e-07,
         "trailing_60ms": 0.0
       },
       "checks": {
@@ -25958,7 +25958,8 @@
         "true_peak_not_over_limit": true,
         "leading_safety_silence": true,
         "trailing_safety_silence": true
-      }
+      },
+      "phonemes": "ㄕ十2ㄐ言1/ㄌ言2/ㄐㄝ1/ㄘㄭ2. 用4/ㄅ要3ㄕ十4/ㄉㄥ3ㄉㄞ4/ㄑㄧ2ㄐ言1/ㄏ我4/ㄕ十4/ㄏㄡ4/ㄉㄜ5/ㄌ言2ㄐㄝ1/ㄘㄭ2, ㄕ我1ㄇ应2/ㄋㄚ3/ㄧ2ㄐ言4/ㄕ十4ㄒ言1/ㄈㄚ1ㄕㄥ1, ㄋㄚ3/ㄧ2ㄒ阳4/ㄈㄨ2ㄨ4/ㄗㄞ4/ㄉㄥ3ㄉㄞ4/ㄕ十2/ㄕ十4用4."
     },
     {
       "file": "s21-p01-en.mp3",
@@ -26017,8 +26018,8 @@
       "model": "v1.1-zh",
       "voice": "zm_010",
       "speed": 0.9,
-      "applied_target_lufs": -20.76,
-      "sha256": "6d7b5f05fef7698aad8190c160f1dcb06fc749ad440198422bf5eb3713560e86",
+      "applied_target_lufs": -20.74,
+      "sha256": "0f78d2acf5fdf962d86c131168a66f4f7a2eb8464bdda3a992066cf422f5cb22",
       "technical": {
         "codec": "mp3",
         "sample_rate": 24000,
@@ -26027,10 +26028,10 @@
         "duration_seconds": 5.125
       },
       "loudness": {
-        "integrated_lufs": -22.37,
-        "true_peak_dbfs": -3.93,
-        "lra_lu": 3.5,
-        "threshold_lufs": -32.57
+        "integrated_lufs": -22.33,
+        "true_peak_dbfs": -3.77,
+        "lra_lu": 3.6,
+        "threshold_lufs": -32.65
       },
       "boundary_peaks": {
         "leading_40ms": 2.2e-07,
@@ -26046,7 +26047,8 @@
         "true_peak_not_over_limit": true,
         "leading_safety_silence": true,
         "trailing_safety_silence": true
-      }
+      },
+      "phonemes": "用4ㄌㄞ2/ㄒ云2文4/ㄩ4ㄉㄠ4文4ㄊㄧ2ㄕ十2/要4/ㄒ言1/ㄘㄞ2ㄑㄩ2ㄋㄚ3/ㄧ2ㄅㄨ4."
     },
     {
       "file": "s21-p02-en.mp3",
@@ -26193,23 +26195,23 @@
       "model": "v1.1-zh",
       "voice": "zm_010",
       "speed": 0.9,
-      "applied_target_lufs": -20.57,
-      "sha256": "fc7585768a5be9202ef610f0bd1a8fab2d99ac6a7df672ef7bcdf903d9e82161",
+      "applied_target_lufs": -20.65,
+      "sha256": "d21e5caf38a2f92dc37c84eb1857a4c3a76e7d435a0d8524ae82c9844eac52f7",
       "technical": {
         "codec": "mp3",
         "sample_rate": 24000,
         "channels": 1,
         "bit_rate": 48000,
-        "duration_seconds": 6.2
+        "duration_seconds": 6.15
       },
       "loudness": {
-        "integrated_lufs": -22.47,
-        "true_peak_dbfs": -3.94,
-        "lra_lu": 3.9,
-        "threshold_lufs": -32.8
+        "integrated_lufs": -22.55,
+        "true_peak_dbfs": -3.84,
+        "lra_lu": 3.8,
+        "threshold_lufs": -32.78
       },
       "boundary_peaks": {
-        "leading_40ms": 2.2e-07,
+        "leading_40ms": 3e-07,
         "trailing_60ms": 0.0
       },
       "checks": {
@@ -26222,7 +26224,8 @@
         "true_peak_not_over_limit": true,
         "leading_safety_silence": true,
         "trailing_safety_silence": true
-      }
+      },
+      "phonemes": "用4ㄌㄞ2/ㄑ月4ㄖㄣ4/ㄉㄥ3ㄉㄞ4/ㄇㄡ3ㄐ言4ㄕ十4/ㄑㄧ2ㄐ言1, ㄕ十4ㄈㄡ3/ㄏㄞ2/ㄋㄥ2/ㄕ十3用4/元2ㄅㄣ3/ㄉㄜ5/ㄈㄨ2ㄨ4."
     },
     {
       "file": "s21-t01-en.mp3",
@@ -26281,8 +26284,8 @@
       "model": "v1.1-zh",
       "voice": "zm_010",
       "speed": 0.9,
-      "applied_target_lufs": -21.27,
-      "sha256": "102ebc2359acc116fe354768311b19b9a53e63b71d87119cf8b00904fc819cd6",
+      "applied_target_lufs": -22.3,
+      "sha256": "aca96787c8f68bb3a97f583b25b96b4dd7ff06b69d412f7d633a37f342ffe268",
       "technical": {
         "codec": "mp3",
         "sample_rate": 24000,
@@ -26291,13 +26294,13 @@
         "duration_seconds": 4.95
       },
       "loudness": {
-        "integrated_lufs": -22.44,
-        "true_peak_dbfs": -3.81,
-        "lra_lu": 3.1,
-        "threshold_lufs": -32.92
+        "integrated_lufs": -23.2,
+        "true_peak_dbfs": -4.0,
+        "lra_lu": 2.6,
+        "threshold_lufs": -33.6
       },
       "boundary_peaks": {
-        "leading_40ms": 1.4e-07,
+        "leading_40ms": 2.2e-07,
         "trailing_60ms": 0.0
       },
       "checks": {
@@ -26310,7 +26313,8 @@
         "true_peak_not_over_limit": true,
         "leading_safety_silence": true,
         "trailing_safety_silence": true
-      }
+      },
+      "phonemes": "我3/ㄉㄜ5/ㄒ月2ㄕㄥ1ㄓㄥ4/ㄅㄨ5ㄐ言4/ㄌㄜ5. ㄑ应3/文4/我3/ㄍㄞ1/ㄒ言1/ㄗ我4/ㄕㄣ2ㄇㄜ5?"
     },
     {
       "file": "s21-t02-en.mp3",
@@ -26633,23 +26637,23 @@
       "model": "v1.1-zh",
       "voice": "zm_010",
       "speed": 0.9,
-      "applied_target_lufs": -20.59,
-      "sha256": "12916233114be3ef64f84b4a65fb52bc80478ae35e80389f36217219b012c504",
+      "applied_target_lufs": -20.63,
+      "sha256": "b96536f3818b48464dc263c2d82a3d9ce260acaf8bb25f8ba5a47990be4a33ee",
       "technical": {
         "codec": "mp3",
         "sample_rate": 24000,
         "channels": 1,
         "bit_rate": 48000,
-        "duration_seconds": 5.375
+        "duration_seconds": 5.325
       },
       "loudness": {
-        "integrated_lufs": -22.54,
-        "true_peak_dbfs": -3.9,
-        "lra_lu": 3.2,
-        "threshold_lufs": -32.84
+        "integrated_lufs": -22.4,
+        "true_peak_dbfs": -3.65,
+        "lra_lu": 3.1,
+        "threshold_lufs": -32.6
       },
       "boundary_peaks": {
-        "leading_40ms": 3.9e-07,
+        "leading_40ms": 2.9e-07,
         "trailing_60ms": 0.0
       },
       "checks": {
@@ -26662,7 +26666,8 @@
         "true_peak_not_over_limit": true,
         "leading_safety_silence": true,
         "trailing_safety_silence": true
-      }
+      },
+      "phonemes": "ㄉㄥ3/ㄒ阴1/ㄓㄥ4/ㄉㄜ5/ㄑㄧ2ㄐ言1, 我3/ㄏㄞ2/ㄋㄥ2/用4/ㄕㄡ3ㄐㄧ1ㄔㄥ2ㄕ十4/ㄖㄨ4ㄍ万3/ㄇㄚ5?"
     },
     {
       "file": "s21-t06-en.mp3",
@@ -29938,108 +29943,17 @@
     }
   ],
   "last_partial_regeneration": {
-    "generated_at": "2026-11-25T19:39:22+08:00",
-    "clip_count": 96,
-    "staging_manifest_sha256": "4b54c46f8943d7071d239ec1ba0c4cc8e66d86290ddd48c444d4b3c4ffc6944f",
-    "transcript_manifest_sha256": "7250b158e54297e2e201130595df0884f8e246c953a7ece99e7aa94d76ec23e0",
+    "generated_at": "2026-11-30T20:51:56+08:00",
+    "clip_count": 5,
+    "staging_manifest_sha256": "de67c73a44acd84a110f483dd49c57e8250058b0c64fdc1a82fb3f2d7a215ac6",
+    "transcript_manifest_sha256": "6582c6f9f645e4c48a77657e15fda3c03b29fd7aa82da9a8b1d2b6284b71a4f2",
     "files": [
-      "s21-g01-zh.mp3",
       "s21-g02-zh.mp3",
-      "s21-p01-en.mp3",
       "s21-p01-zh.mp3",
-      "s21-p02-en.mp3",
-      "s21-p02-zh.mp3",
-      "s21-p03-en.mp3",
       "s21-p03-zh.mp3",
-      "s21-t01-en.mp3",
       "s21-t01-zh.mp3",
-      "s21-t02-en.mp3",
-      "s21-t02-zh.mp3",
-      "s21-t03-en.mp3",
-      "s21-t03-zh.mp3",
-      "s21-t04-en.mp3",
-      "s21-t04-zh.mp3",
-      "s21-t05-en.mp3",
-      "s21-t05-zh.mp3",
-      "s21-t06-en.mp3",
-      "s21-t06-zh.mp3",
-      "s21-v01-meaning.mp3",
-      "s21-v01-word.mp3",
-      "s21-v02-meaning.mp3",
-      "s21-v02-word.mp3",
-      "s21-v03-meaning.mp3",
-      "s21-v03-word.mp3",
-      "s21-v04-meaning.mp3",
-      "s21-v04-word.mp3",
-      "s21-v05-meaning.mp3",
-      "s21-v05-word.mp3",
-      "s21-v06-meaning.mp3",
-      "s21-v06-word.mp3",
-      "s22-g01-zh.mp3",
-      "s22-g02-zh.mp3",
-      "s22-p01-en.mp3",
-      "s22-p01-zh.mp3",
-      "s22-p02-en.mp3",
-      "s22-p02-zh.mp3",
-      "s22-p03-en.mp3",
-      "s22-p03-zh.mp3",
-      "s22-t01-en.mp3",
-      "s22-t01-zh.mp3",
-      "s22-t02-en.mp3",
-      "s22-t02-zh.mp3",
-      "s22-t03-en.mp3",
-      "s22-t03-zh.mp3",
-      "s22-t04-en.mp3",
-      "s22-t04-zh.mp3",
-      "s22-t05-en.mp3",
-      "s22-t05-zh.mp3",
-      "s22-t06-en.mp3",
-      "s22-t06-zh.mp3",
-      "s22-v01-meaning.mp3",
-      "s22-v01-word.mp3",
-      "s22-v02-meaning.mp3",
-      "s22-v02-word.mp3",
-      "s22-v03-meaning.mp3",
-      "s22-v03-word.mp3",
-      "s22-v04-meaning.mp3",
-      "s22-v04-word.mp3",
-      "s22-v05-meaning.mp3",
-      "s22-v05-word.mp3",
-      "s22-v06-meaning.mp3",
-      "s22-v06-word.mp3",
-      "s23-g01-zh.mp3",
-      "s23-g02-zh.mp3",
-      "s23-p01-en.mp3",
-      "s23-p01-zh.mp3",
-      "s23-p02-en.mp3",
-      "s23-p02-zh.mp3",
-      "s23-p03-en.mp3",
-      "s23-p03-zh.mp3",
-      "s23-t01-en.mp3",
-      "s23-t01-zh.mp3",
-      "s23-t02-en.mp3",
-      "s23-t02-zh.mp3",
-      "s23-t03-en.mp3",
-      "s23-t03-zh.mp3",
-      "s23-t04-en.mp3",
-      "s23-t04-zh.mp3",
-      "s23-t05-en.mp3",
-      "s23-t05-zh.mp3",
-      "s23-t06-en.mp3",
-      "s23-t06-zh.mp3",
-      "s23-v01-meaning.mp3",
-      "s23-v01-word.mp3",
-      "s23-v02-meaning.mp3",
-      "s23-v02-word.mp3",
-      "s23-v03-meaning.mp3",
-      "s23-v03-word.mp3",
-      "s23-v04-meaning.mp3",
-      "s23-v04-word.mp3",
-      "s23-v05-meaning.mp3",
-      "s23-v05-word.mp3",
-      "s23-v06-meaning.mp3",
-      "s23-v06-word.mp3"
+      "s21-t05-zh.mp3"
     ],
-    "method": "New lesson 21–23 audio using pinned existing voices. Human review pending."
+    "method": "Five Mandarin recordings in lesson 21 regenerated with pronunciation and phrasing overrides. Human listening retest pending."
   }
 }

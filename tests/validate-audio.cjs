@@ -294,6 +294,9 @@ for (const entry of manifest.entries) {
     assert.equal(entry.target_wpm, 116.0, "保留已採納的句型略放慢設定");
   }
   if (entry.language === "zh") {
+    if (/^s21-(?:g02|p03|t05)-zh\.mp3$/.test(entry.file)) {
+      assert.match(entry.phonemes ?? "", /ㄑㄧ2ㄐ言1/, `期間 must use qi2 jian1: ${entry.file}`);
+    }
     if (/^s(?:02|11)-/.test(entry.file)) {
       const periods = entry.text.split("期").length - 1;
       if (periods > 0) {

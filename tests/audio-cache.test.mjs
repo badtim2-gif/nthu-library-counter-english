@@ -25,12 +25,12 @@ const staleAudio = new TextEncoder().encode("old release audio");
 function makeWorker() {
   const handlers = new Map();
   const stores = new Map(
-    Array.from({ length: 30 }, (_, index) => [
+    Array.from({ length: 31 }, (_, index) => [
       `nthu-library-audio-v${index + 1}`,
       new Map([[originalUrl, new Response(staleAudio)]]),
     ]),
   );
-  stores.set("nthu-library-shell-v35", new Map());
+  stores.set("nthu-library-shell-v36", new Map());
   const networkCalls = [];
   let offline = false;
   const keyOf = (request) => typeof request === "string" ? request : request.url;
@@ -87,23 +87,23 @@ function makeWorker() {
 
 test("audio versions produce separate browser cache keys while preserving Pages paths", () => {
   const path = base + "/audio/s17-v05-word.mp3";
-  const oldPath = versionedAudioPath(path, "nthu-library-audio-v30");
-  const newPath = versionedAudioPath(path, "nthu-library-audio-v31");
+  const oldPath = versionedAudioPath(path, "nthu-library-audio-v31");
+  const newPath = versionedAudioPath(path, "nthu-library-audio-v32");
   assert.notEqual(oldPath, newPath);
   assert.equal(new URL(newPath, origin).pathname, path);
-  const withQuery = new URL(versionedAudioPath(path + "?example=1", "v31"), origin);
+  const withQuery = new URL(versionedAudioPath(path + "?example=1", "v32"), origin);
   assert.equal(withQuery.searchParams.get("example"), "1");
-  assert.equal(withQuery.searchParams.get("audioVersion"), "v31");
+  assert.equal(withQuery.searchParams.get("audioVersion"), "v32");
 });
 
-test("activation keeps exact current cache names while removing v1-v30", async () => {
+test("activation keeps exact current cache names while removing v1-v31", async () => {
   const worker = makeWorker();
-  assert.equal(worker.cacheName, "nthu-library-audio-v31");
+  assert.equal(worker.cacheName, "nthu-library-audio-v32");
   const url = origin + versionedAudioPath(base + "/audio/s17-v05-word.mp3", worker.cacheName);
-  worker.stores.set("nthu-library-audio-v31", new Map([[url, new Response(approvedAudio)]]));
-  worker.stores.set("nthu-library-shell-v36", new Map());
+  worker.stores.set("nthu-library-audio-v32", new Map([[url, new Response(approvedAudio)]]));
+  worker.stores.set("nthu-library-shell-v37", new Map());
   await worker.activate();
-  assert.deepEqual([...worker.stores.keys()].sort(), ["nthu-library-audio-v31", "nthu-library-shell-v36"]);
+  assert.deepEqual([...worker.stores.keys()].sort(), ["nthu-library-audio-v32", "nthu-library-shell-v37"]);
   worker.setOffline();
   assert.deepEqual(Buffer.from(await (await worker.get(url)).arrayBuffer()), approvedAudio);
   assert.equal(worker.networkCalls.length, 0);
