@@ -8,6 +8,7 @@ import {
   REVIEW_SETTINGS_STORAGE_KEY,
   compareReviewStatus,
   formatOverdueDays,
+  getRecommendedStudyUnits,
   getReviewStatus,
   loadLearningProgress,
   loadReviewIntervals,
@@ -110,6 +111,75 @@ test("places the longest overdue reviews first and sorts upcoming reviews by due
     statuses[2], statuses[4], statuses[3], statuses[1], statuses[0],
   ]);
   assert.equal(formatOverdueDays(0.01), "少於 0.1");
+});
+
+const recommendationRows = (records, now, intervals = DEFAULT_REVIEW_INTERVALS) =>
+  records.map(([id, attempts]) => ({ scenario: { id }, status: statusFor(attempts, now, intervals) }));
+const recommendedIds = (rows, now) => getRecommendedStudyUnits(rows, now).map(({ scenario }) => scenario.id);
+
+test("fills up to three recommendations with overdue, due today, then unlearned units", () => {
+  const now = new Date("2026-12-26T10:00:00+08:00");
+  const rows = recommendationRows([
+    [1, []],
+    [10, ["2026-12-26T09:00:00+08:00"]],
+    [5, ["2026-12-25T09:00:00+08:00"]],
+    [2, []],
+    [3, ["2026-12-25T18:00:00+08:00"]],
+    [8, ["2026-12-23T10:00:00+08:00"]],
+  ], now);
+
+  assert.deepEqual(recommendedIds(rows, now), [8, 5, 3]);
+  assert.deepEqual(recommendedIds(rows.filter(({ scenario }) => scenario.id !== 8), now), [5, 3, 1]);
+  assert.deepEqual(recommendedIds(rows.filter(({ status }) => status.state !== "overdue"), now), [3, 1, 2]);
+});
+
+test("orders today's reviews by time and breaks equal due times by unit number", () => {
+  const now = new Date("2026-12-26T10:00:00+08:00");
+  const rows = recommendationRows([
+    [2, ["2026-12-25T18:00:00+08:00"]],
+    [9, ["2026-12-25T12:00:00+08:00"]],
+    [5, ["2026-12-25T12:00:00+08:00"]],
+    [1, []],
+  ], now);
+
+  assert.deepEqual(recommendedIds(rows, now), [5, 9, 2]);
+  const pastAllDueTimes = new Date("2026-12-26T19:00:00+08:00");
+  assert.deepEqual(recommendedIds(recommendationRows(
+    rows.map(({ scenario, status }) => [scenario.id, status.attempts]),
+    pastAllDueTimes,
+  ), pastAllDueTimes), [5, 9, 2]);
+});
+
+test("uses midnight in Taiwan to identify today's reviews and preserves the exact overdue boundary", () => {
+  const due = new Date("2026-12-27T00:00:00+08:00");
+  const before = new Date(due.getTime() - 1);
+  const after = new Date(due.getTime() + 1);
+  const records = [
+    [1, []],
+    [5, ["2026-12-26T00:00:00+08:00"]],
+    [8, ["2026-12-26T18:00:00+08:00"]],
+  ];
+
+  assert.deepEqual(recommendedIds(recommendationRows(records, before), before), [1]);
+  const atDue = getRecommendedStudyUnits(recommendationRows(records, due), due);
+  assert.deepEqual(atDue.map(({ scenario, status }) => [scenario.id, status.state]), [
+    [5, "upcoming"], [8, "upcoming"], [1, "unlearned"],
+  ]);
+  assert.equal(getRecommendedStudyUnits(recommendationRows(records, after), after)[0].status.state, "overdue");
+});
+
+test("recommends the lowest unlearned unit numbers and excludes completed and future reviews", () => {
+  const now = new Date("2026-12-26T10:00:00+08:00");
+  const rows = recommendationRows([
+    [10, Array(LISTENING_TARGET).fill("2026-12-23T10:00:00+08:00")],
+    [1, ["2026-12-26T09:00:00+08:00"]],
+    [9, []],
+    [6, []],
+    [8, []],
+    [2, []],
+  ], now);
+  assert.deepEqual(recommendedIds(rows, now), [2, 6, 8]);
+  assert.deepEqual(recommendedIds(rows.slice(0, 2), now), []);
 });
 
 test("carries over prior website timestamps without bringing back an undone record", () => {

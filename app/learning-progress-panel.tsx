@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import {
   LISTENING_TARGET,
+  REVIEW_TIME_ZONE,
   formatOverdueDays,
   type ReviewState,
   type ReviewStatus,
@@ -15,7 +16,7 @@ export const reviewStateLabels: Record<ReviewState, string> = {
 };
 
 const dateTimeFormat = new Intl.DateTimeFormat("zh-TW", {
-  timeZone: "Asia/Taipei",
+  timeZone: REVIEW_TIME_ZONE,
   year: "numeric",
   month: "2-digit",
   day: "2-digit",

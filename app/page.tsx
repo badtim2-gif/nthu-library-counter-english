@@ -17,6 +17,7 @@ import { downloadOfflineAudio, hasCompleteOfflineAudio } from "./offline-audio";
 import {
   compareReviewStatus,
   DEFAULT_REVIEW_INTERVALS,
+  getRecommendedStudyUnits,
   getReviewStatus,
   LEARNING_PROGRESS_STORAGE_KEY,
   LEGACY_LEARNING_PROGRESS_STORAGE_KEY,
@@ -141,7 +142,7 @@ export default function Home() {
   const [sleepAnnouncement, setSleepAnnouncement] = useState("");
 
   const [learningStore, setLearningStore] = useState<LearningProgressStore>({});
-  const [learningReady, setLearningReady] = useState(false);
+  const [learningLoadState, setLearningLoadState] = useState<"loading" | "ready" | "unavailable">("loading");
   const [reviewIntervals, setReviewIntervals] = useState(() => [...DEFAULT_REVIEW_INTERVALS]);
   const [learningPending, setLearningPending] = useState(false);
   const learningWritePendingRef = useRef(false);
@@ -187,18 +188,24 @@ export default function Home() {
   const currentReviewStatus = reviewStatuses.get(scenario.id) ?? getReviewStatus([], currentTime, reviewIntervals);
   const startedCount = progressRows.filter(({ status }) => status.state !== "unlearned").length;
   const completedCount = progressRows.filter(({ status }) => status.state === "completed").length;
-  const overdueRows = progressRows.filter(({ status }) => status.state === "overdue");
+  const overdueCount = progressRows.filter(({ status }) => status.state === "overdue").length;
+  const learningReady = learningLoadState !== "loading";
+  const recommendations = useMemo(
+    () => learningLoadState === "ready" ? getRecommendedStudyUnits(progressRows, currentTime) : [],
+    [learningLoadState, progressRows, currentTime],
+  );
 
   useEffect(() => {
     const refreshProgress = () => {
       try {
         const storage = window.localStorage;
-        setLearningStore(loadLearningProgress(storage, SCENARIO_IDS));
-        setReviewIntervals(loadReviewIntervals(storage));
+        const progress = loadLearningProgress(storage, SCENARIO_IDS);
+        const intervals = loadReviewIntervals(storage);
+        setLearningStore(progress);
+        setReviewIntervals(intervals);
+        setLearningLoadState("ready");
       } catch {
-        // The lesson stays available when the browser blocks local storage.
-      } finally {
-        setLearningReady(true);
+        setLearningLoadState("unavailable");
       }
     };
     refreshProgress();
@@ -909,25 +916,37 @@ export default function Home() {
         <div className="progress-overview" aria-label="學習進度摘要">
           <div><strong>{startedCount}</strong><span>已開始／{scenarios.length}</span></div>
           <div><strong>{completedCount}</strong><span>已完成</span></div>
-          <div className={overdueRows.length > 0 ? "has-overdue" : ""}><strong>{overdueRows.length}</strong><span>逾期未複習</span></div>
+          <div className={overdueCount > 0 ? "has-overdue" : ""}><strong>{overdueCount}</strong><span>逾期未複習</span></div>
         </div>
 
-        <section className={overdueRows.length > 0 ? "overdue-reminder has-items" : "overdue-reminder"} aria-labelledby="overdue-heading">
-          <h3 id="overdue-heading">逾期最久、應優先複習的情境</h3>
-          {overdueRows.length > 0 ? (
+        <section className="study-recommendations" aria-labelledby="study-recommendations-heading" aria-busy={!learningReady}>
+          <h3 id="study-recommendations-heading">推薦學習單元</h3>
+          {recommendations.length > 0 ? (
             <ol>
-              {overdueRows.slice(0, 3).map(({ scenario: item, status }, index) => (
-                <li key={item.id}>
-                  <button type="button" onClick={() => changeScenario(item.id)}>
-                    <span className="overdue-rank">{index + 1}</span>
-                    <span><strong>{String(item.id).padStart(2, "0")} {item.shortTitle}</strong><small>已聽懂 {status.listeningCount} 次</small></span>
-                    <em>{reviewStatusLabel(status)}</em>
-                  </button>
+              {recommendations.map(({ scenario: item, status }) => (
+                <li key={item.id} className={status.state === "overdue" ? "is-overdue" : undefined}>
+                  <a href="#lesson" onClick={(event) => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    changeScenario(item.id, false);
+                  }}>
+                    <strong>{String(item.id).padStart(2, "0")} {item.shortTitle}</strong>
+                    <small>
+                      {status.state === "upcoming"
+                        ? <>今日要複習 · <ProgressTime value={status.dueAt} /></>
+                        : status.state === "unlearned"
+                          ? "尚未學習"
+                          : <>{reviewStatusLabel(status)} · 已聽懂 {status.listeningCount} 次</>}
+                    </small>
+                  </a>
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="overdue-empty">目前沒有逾期複習。</p>
+            <p className="study-recommendations__message" role="status">
+              {learningLoadState === "loading" ? "正在讀取學習進度"
+                : learningLoadState === "unavailable" ? "暫時無法讀取學習進度"
+                : "目前沒有需要優先學習的單元"}
+            </p>
           )}
         </section>
 

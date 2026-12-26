@@ -1,12 +1,19 @@
 export const LEARNING_PROGRESS_STORAGE_KEY = "nthu-library-learning-progress-v2:";
 export const LEGACY_LEARNING_PROGRESS_STORAGE_KEY = "nthu-library-learning-progress-v1";
 export const LISTENING_TARGET = 10;
+export const REVIEW_TIME_ZONE = "Asia/Taipei";
 export const REVIEW_SETTINGS_STORAGE_KEY = "nthu-library-review-intervals-v2";
 export const DEFAULT_REVIEW_INTERVALS = Object.freeze(
   Array.from({ length: LISTENING_TARGET - 1 }, (_, index) => 2 ** (index + 1) - 1),
 );
 const PRACTICE_MINUTES = [40, 32, 24, 20, 20, 20, 20, 20, 20, 20] as const;
 const DAY_MS = 86_400_000;
+const reviewDayFormat = new Intl.DateTimeFormat("zh-TW", {
+  timeZone: REVIEW_TIME_ZONE,
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+});
 
 type ProgressStorage = Pick<Storage, "getItem" | "setItem">;
 export type LearningProgressStore = Record<number, string[]>;
@@ -121,6 +128,21 @@ const statusOrder: Record<ReviewState, number> = { overdue: 0, upcoming: 1, unle
 export function compareReviewStatus(a: ReviewStatus, b: ReviewStatus): number {
   return statusOrder[a.state] - statusOrder[b.state] ||
     (a.dueAt && b.dueAt ? Date.parse(a.dueAt) - Date.parse(b.dueAt) : 0);
+}
+
+export function getRecommendedStudyUnits<T extends { id: number }>(
+  rows: readonly { scenario: T; status: ReviewStatus }[],
+  now: Date,
+) {
+  const today = reviewDayFormat.format(now);
+  return rows
+    .filter(({ status }) => {
+      if (status.state === "overdue" || status.state === "unlearned") return true;
+      return status.state === "upcoming" && status.dueAt !== null &&
+        reviewDayFormat.format(new Date(status.dueAt)) === today;
+    })
+    .sort((a, b) => compareReviewStatus(a.status, b.status) || a.scenario.id - b.scenario.id)
+    .slice(0, 3);
 }
 
 export function formatOverdueDays(days: number): string {

@@ -288,7 +288,7 @@ a { color: inherit; }
 .progress-overview .has-overdue { border-color: #d89186; background: #fff2ef; }
 .progress-overview .has-overdue strong { color: #a7392a; }
 
-.overdue-reminder {
+.study-recommendations {
   display: grid;
   grid-template-columns: minmax(220px, 0.8fr) minmax(0, 2.2fr);
   gap: 20px;
@@ -300,30 +300,27 @@ a { color: inherit; }
   background: #faf7f1;
 }
 
-.overdue-reminder.has-items { border-color: #d89186; background: #fff5f2; }
-.overdue-reminder h3 { margin: 2px 0 0; color: var(--plum-dark); font-family: serif; font-size: 1.05rem; }
-.overdue-reminder ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.overdue-reminder li button {
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  gap: 8px;
-  width: 100%;
+.study-recommendations h3 { margin: 2px 0 0; color: var(--plum-dark); font-family: serif; font-size: 1.05rem; }
+.study-recommendations ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.study-recommendations li a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   min-height: 62px;
-  padding: 9px;
-  border: 1px solid #e3b4ac;
+  height: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
   border-radius: 13px;
   background: #fff;
   color: var(--plum-dark);
-  text-align: left;
+  text-decoration: none;
 }
-.overdue-reminder li button:hover { border-color: #a7392a; transform: translateY(-1px); }
-.overdue-reminder li button > span:nth-child(2) { min-width: 0; }
-.overdue-reminder li strong, .overdue-reminder li small { display: block; }
-.overdue-reminder li strong { overflow: hidden; font-size: 0.78rem; text-overflow: ellipsis; white-space: nowrap; }
-.overdue-reminder li small { margin-top: 2px; color: var(--muted); font-size: 0.68rem; }
-.overdue-reminder li em { grid-column: 2; color: #a7392a; font-size: 0.7rem; font-style: normal; font-weight: 900; }
-.overdue-rank { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; background: #a7392a; color: #fff; font-weight: 900; }
-.overdue-empty { margin: 0; color: var(--muted); font-size: 0.86rem; }
+.study-recommendations .is-overdue a { border-color: #e3b4ac; background: #fff5f2; }
+.study-recommendations li a:hover, .study-recommendations li a:focus-visible { border-color: var(--plum); }
+.study-recommendations li strong { overflow-wrap: anywhere; font-size: 0.82rem; }
+.study-recommendations li small { margin-top: 2px; color: var(--muted); font-size: 0.74rem; }
+.study-recommendations .is-overdue small { color: #a7392a; font-weight: 800; }
+.study-recommendations__message { margin: 0; color: var(--muted); font-size: 0.86rem; }
 
 .scenario-list { grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 10px; }
 .scenario-tile {
@@ -658,8 +655,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid #e1aa44; outline-offs
   .pattern-grid { grid-template-columns: 1fr; }
   .scenario-tile { flex: 0 0 180px; }
   .scenario-chip { flex: none; }
-  .overdue-reminder { grid-template-columns: 1fr; }
-  .overdue-reminder ol { grid-template-columns: 1fr; }
+  .study-recommendations { grid-template-columns: 1fr; }
+  .study-recommendations ol { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 760px) {
@@ -673,8 +670,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid #e1aa44; outline-offs
   .lesson-main { border-radius: 22px; }
   .scenario-tile { flex: 0 0 180px; }
   .scenario-chip { flex: none; }
-  .overdue-reminder { grid-template-columns: 1fr; }
-  .overdue-reminder ol { grid-template-columns: 1fr; }
+  .study-recommendations { grid-template-columns: 1fr; }
+  .study-recommendations ol { grid-template-columns: 1fr; }
   .tab-panel { padding: 18px 14px; }
   .panel-toolbar { align-items: flex-start; }
   .toolbar-actions span { display: none; }
@@ -733,7 +730,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #e1aa44; outline-offs
 
 .progress-overview { grid-template-columns: 1fr; }
   .progress-overview > div { justify-content: space-between; }
-  .overdue-reminder { padding: 14px; }
+  .study-recommendations { padding: 14px; }
   .learning-progress { margin-bottom: 44px; padding: 0 14px; }
   .learning-progress .section-heading { flex-wrap: wrap; gap: 8px; }
   .learning-progress__row { grid-template-columns: minmax(0, 1fr); }
