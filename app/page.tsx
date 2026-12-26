@@ -925,7 +925,7 @@ export default function Home() {
             <ol>
               {recommendations.map(({ scenario: item, status }) => (
                 <li key={item.id} className={status.state === "overdue" ? "is-overdue" : undefined}>
-                  <a href="#lesson" onClick={(event) => {
+                  <a href="#lesson-playback" onClick={(event) => {
                     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                     changeScenario(item.id, false);
                   }}>
@@ -1069,7 +1069,7 @@ export default function Home() {
           </div>
         </aside>
 
-        <article className="lesson-main">
+        <article id="lesson-playback" className="lesson-main" tabIndex={-1}>
           <div className="lesson-tabs" role="tablist" aria-label="課程內容">
             {[
               ["dialogue", "模擬對話"],
@@ -1100,7 +1100,7 @@ export default function Home() {
                     aria-label={loopTarget?.kind === "scenario" ? "停止整個情境循環播放" : "循環播放整個情境"}
                     onClick={toggleDialogueLoop}
                   >
-                    {loopTarget?.kind === "scenario" ? "■" : "↻"} <span>{loopTarget?.kind === "scenario" ? "停止循環" : "循環播放"}</span>
+                    {loopTarget?.kind === "scenario" ? "■" : "↻"} <span className="scenario-loop-label">{loopTarget?.kind === "scenario" ? "停止循環" : "全文循環"}</span>
                   </button>
                   <button onClick={() => stop()}>■ <span>停止</span></button>
                 </div>

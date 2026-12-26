@@ -42,6 +42,8 @@ test("server-renders the course shell and PWA metadata", async () => {
   assert.match(html, /循環播放第 1 句/);
   assert.match(html, /id="study-recommendations-heading">推薦學習單元/);
   assert.match(html, /正在讀取學習進度/);
+  assert.match(html, /<article id="lesson-playback"/);
+  assert.match(html, /class="scenario-loop-label">全文循環/);
   assert.match(html, /href="#my-learning-progress"/);
   assert.match(html, /id="my-learning-progress"/);
   assert.match(html, /記錄一次聽懂/);
@@ -112,6 +114,7 @@ test("keeps the final app free of starter preview code", async () => {
   assert.match(page, /角色扮演/);
   assert.match(page, /LEARNING_PROGRESS_STORAGE_KEY/);
   assert.match(page, /推薦學習單元/);
+  assert.match(page, /<a href="#lesson-playback"/);
   assert.match(page, /我的學習進度/);
   assert.match(page, /記錄一次聽懂/);
   assert.match(page, /下載全部離線語音/);

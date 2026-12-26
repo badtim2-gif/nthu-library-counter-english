@@ -498,6 +498,7 @@ a { color: inherit; }
 }
 
 .lesson-main {
+  scroll-margin-top: 12px;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -675,6 +676,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #e1aa44; outline-offs
   .tab-panel { padding: 18px 14px; }
   .panel-toolbar { align-items: flex-start; }
   .toolbar-actions span { display: none; }
+  .toolbar-actions .scenario-loop-label { display: inline; }
   .line-copy, .hidden-line { margin-left: 0; }
   .content-title { align-items: flex-start; flex-direction: column; }
   .content-actions { width: 100%; justify-content: flex-start; }
