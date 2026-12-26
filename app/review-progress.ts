@@ -1,152 +1,128 @@
-export const LEARNING_PROGRESS_STORAGE_KEY = "nthu-library-learning-progress-v1";
-export const LEARNING_PROGRESS_VERSION = 1 as const;
-export const REVIEW_STAGE_COUNT = 10;
+export const LEARNING_PROGRESS_STORAGE_KEY = "nthu-library-learning-progress-v2:";
+export const LEGACY_LEARNING_PROGRESS_STORAGE_KEY = "nthu-library-learning-progress-v1";
+export const LISTENING_TARGET = 10;
+export const REVIEW_SETTINGS_STORAGE_KEY = "nthu-library-review-intervals-v2";
 export const DEFAULT_REVIEW_INTERVALS = Object.freeze(
-  Array.from({ length: REVIEW_STAGE_COUNT }, (_, index) => 2 ** (index + 1) - 1),
+  Array.from({ length: LISTENING_TARGET - 1 }, (_, index) => 2 ** (index + 1) - 1),
 );
+const PRACTICE_MINUTES = [40, 32, 24, 20, 20, 20, 20, 20, 20, 20] as const;
+const DAY_MS = 86_400_000;
 
-export type ReviewSettings = { maxReviews: number; intervalsDays: number[] };
-export type ReviewCompletion = { completedAt: string };
-export type ScenarioProgress = { learnedAt: string; reviews: ReviewCompletion[] };
-export type LearningProgressStore = {
-  version: typeof LEARNING_PROGRESS_VERSION;
-  settings: ReviewSettings;
-  scenarios: Record<string, ScenarioProgress>;
-};
-export type ReviewState = "unlearned" | "upcoming" | "due" | "overdue" | "completed";
+type ProgressStorage = Pick<Storage, "getItem" | "setItem">;
+export type LearningProgressStore = Record<number, string[]>;
+export type ReviewState = "unlearned" | "upcoming" | "overdue" | "completed";
 export type ReviewStatus = {
   state: ReviewState;
-  learnedAt: string | null;
-  lastReviewedAt: string | null;
-  completedReviews: number;
-  maxReviews: number;
-  nextReviewNumber: number | null;
-  dueDate: string | null;
-  daysUntilDue: number | null;
+  attempts: string[];
+  listeningCount: number;
+  lastListenedAt: string | null;
+  dueAt: string | null;
   overdueDays: number;
+  practiceMinutes: number;
 };
-export type OverdueScenario = { scenarioId: number; status: ReviewStatus };
 
-export function createDefaultReviewSettings(): ReviewSettings {
-  return { maxReviews: REVIEW_STAGE_COUNT, intervalsDays: [...DEFAULT_REVIEW_INTERVALS] };
-}
-
-export function createDefaultLearningProgress(): LearningProgressStore {
-  return { version: LEARNING_PROGRESS_VERSION, settings: createDefaultReviewSettings(), scenarios: {} };
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-const isValidIsoTimestamp = (value: unknown): value is string =>
-  typeof value === "string" && Number.isFinite(Date.parse(value));
-
-export function normalizeReviewSettings(value: unknown): ReviewSettings {
-  const defaults = createDefaultReviewSettings();
-  if (!isRecord(value)) return defaults;
-  const candidateMax = Number(value.maxReviews);
-  const maxReviews = Number.isInteger(candidateMax) && candidateMax >= 0 && candidateMax <= REVIEW_STAGE_COUNT
-    ? candidateMax
-    : defaults.maxReviews;
-  const raw = Array.isArray(value.intervalsDays) ? value.intervalsDays : [];
-  const intervalsDays = defaults.intervalsDays.map((fallback, index) => {
-    const candidate = Number(raw[index]);
-    return Number.isSafeInteger(candidate) && candidate > 0 ? candidate : fallback;
-  });
-  return { maxReviews, intervalsDays };
-}
-
-export function loadLearningProgress(raw: string | null): LearningProgressStore {
-  if (!raw) return createDefaultLearningProgress();
-  let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch { return createDefaultLearningProgress(); }
-  if (!isRecord(parsed) || parsed.version !== LEARNING_PROGRESS_VERSION) return createDefaultLearningProgress();
-  const scenarios: Record<string, ScenarioProgress> = {};
-  if (isRecord(parsed.scenarios)) {
-    for (const [id, candidate] of Object.entries(parsed.scenarios)) {
-      if (!/^\d+$/.test(id) || !isRecord(candidate) || !isValidIsoTimestamp(candidate.learnedAt)) continue;
-      const reviews = Array.isArray(candidate.reviews)
-        ? candidate.reviews.filter(isRecord).map((item) => item.completedAt).filter(isValidIsoTimestamp)
-            .sort((a, b) => Date.parse(a) - Date.parse(b)).slice(0, REVIEW_STAGE_COUNT)
-            .map((completedAt) => ({ completedAt }))
-        : [];
-      scenarios[id] = { learnedAt: candidate.learnedAt, reviews };
-    }
+function parseStoredJson(raw: string | null): unknown {
+  if (raw === null) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
   }
-  return { version: LEARNING_PROGRESS_VERSION, settings: normalizeReviewSettings(parsed.settings), scenarios };
 }
 
-export function markScenarioLearned(store: LearningProgressStore, id: number, now = new Date()): LearningProgressStore {
-  if (store.scenarios[String(id)]) return store;
-  return { ...store, scenarios: { ...store.scenarios, [String(id)]: { learnedAt: now.toISOString(), reviews: [] } } };
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function clearScenarioProgress(store: LearningProgressStore, id: number): LearningProgressStore {
-  if (!store.scenarios[String(id)]) return store;
-  const scenarios = { ...store.scenarios };
-  delete scenarios[String(id)];
-  return { ...store, scenarios };
+function normalizeAttempts(values: unknown[]): string[] {
+  return values
+    .filter((value): value is string => typeof value === "string" && Number.isFinite(Date.parse(value)))
+    .slice(0, LISTENING_TARGET + 1)
+    .map((value) => new Date(value).toISOString());
 }
 
-export function completeScenarioReview(store: LearningProgressStore, id: number, now = new Date()): LearningProgressStore {
-  const progress = store.scenarios[String(id)];
-  if (!progress || progress.reviews.length >= store.settings.maxReviews) return store;
-  return { ...store, scenarios: { ...store.scenarios, [String(id)]: {
-    ...progress, reviews: [...progress.reviews, { completedAt: now.toISOString() }],
-  } } };
+function loadLegacyStore(storage: ProgressStorage): Record<string, unknown> | null {
+  const legacy = parseStoredJson(storage.getItem(LEGACY_LEARNING_PROGRESS_STORAGE_KEY));
+  return isRecord(legacy) && legacy.version === 1 ? legacy : null;
 }
 
-export function updateReviewSettings(store: LearningProgressStore, settings: ReviewSettings): LearningProgressStore {
-  return { ...store, settings: normalizeReviewSettings(settings) };
+function loadLegacyScenarios(storage: ProgressStorage): Record<string, unknown> {
+  const scenarios = loadLegacyStore(storage)?.scenarios;
+  return isRecord(scenarios) ? scenarios : {};
 }
 
-export function toLocalDateKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+function validInterval(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 
-export function addLocalCalendarDays(dateKey: string, days: number): string {
-  const [year, month, day] = dateKey.split("-").map(Number);
-  const date = new Date(year, month - 1, day);
-  date.setDate(date.getDate() + days);
-  return toLocalDateKey(date);
+export function loadReviewIntervals(storage: ProgressStorage): number[] {
+  const saved = parseStoredJson(storage.getItem(REVIEW_SETTINGS_STORAGE_KEY));
+  const legacy = loadLegacyStore(storage)?.settings;
+  const previous = isRecord(legacy) && Array.isArray(legacy.intervalsDays) ? legacy.intervalsDays : [];
+  return DEFAULT_REVIEW_INTERVALS.map((fallback, index) =>
+    (Array.isArray(saved) ? validInterval(saved[index]) : undefined) ??
+    validInterval(previous[index]) ?? fallback,
+  );
 }
 
-const dateKeyOrdinal = (dateKey: string) => {
-  const [year, month, day] = dateKey.split("-").map(Number);
-  return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
-};
-
-export function calendarDayDifference(laterDateKey: string, earlierDateKey: string): number {
-  return dateKeyOrdinal(laterDateKey) - dateKeyOrdinal(earlierDateKey);
+function loadAttempts(raw: string | null, legacy: unknown): string[] {
+  if (raw !== null) {
+    const attempts = parseStoredJson(raw);
+    return Array.isArray(attempts) ? normalizeAttempts(attempts) : [];
+  }
+  if (!isRecord(legacy)) return [];
+  const reviews = Array.isArray(legacy.reviews) ? legacy.reviews.filter(isRecord) : [];
+  return normalizeAttempts([legacy.learnedAt, ...reviews.map((review) => review.completedAt)]);
 }
 
-export function getReviewStatus(store: LearningProgressStore, id: number, now = new Date()): ReviewStatus {
-  const progress = store.scenarios[String(id)];
-  const maxReviews = store.settings.maxReviews;
-  if (!progress) return {
-    state: "unlearned", learnedAt: null, lastReviewedAt: null, completedReviews: 0,
-    maxReviews, nextReviewNumber: null, dueDate: null, daysUntilDue: null, overdueDays: 0,
-  };
-  const completedReviews = progress.reviews.length;
-  const lastReviewedAt = completedReviews > 0 ? progress.reviews[completedReviews - 1].completedAt : null;
-  if (completedReviews >= maxReviews) return {
-    state: "completed", learnedAt: progress.learnedAt, lastReviewedAt, completedReviews,
-    maxReviews, nextReviewNumber: null, dueDate: null, daysUntilDue: null, overdueDays: 0,
-  };
-  const anchor = new Date(lastReviewedAt ?? progress.learnedAt);
-  const dueDate = addLocalCalendarDays(toLocalDateKey(anchor), store.settings.intervalsDays[completedReviews]);
-  const daysUntilDue = calendarDayDifference(dueDate, toLocalDateKey(now));
-  const state: ReviewState = daysUntilDue > 0 ? "upcoming" : daysUntilDue === 0 ? "due" : "overdue";
+export function loadLearningProgress(storage: ProgressStorage, scenarioIds: number[]): LearningProgressStore {
+  const legacy = loadLegacyScenarios(storage);
+  return Object.fromEntries(scenarioIds.map((id) => [
+    id,
+    loadAttempts(storage.getItem(LEARNING_PROGRESS_STORAGE_KEY + id), legacy[id]),
+  ]));
+}
+
+export function saveListeningAttempt(
+  storage: ProgressStorage, id: number, action: "record" | "undo", now: Date,
+) {
+  const key = LEARNING_PROGRESS_STORAGE_KEY + id;
+  const raw = storage.getItem(key);
+  const attempts = loadAttempts(raw, raw === null ? loadLegacyScenarios(storage)[id] : undefined);
+  const next = action === "undo"
+    ? attempts.slice(0, -1)
+    : attempts.length < LISTENING_TARGET ? [...attempts, now.toISOString()] : attempts;
+  const changed = next.length !== attempts.length;
+  if (changed) storage.setItem(key, JSON.stringify(next));
+  return { attempts: next, changed };
+}
+
+export function getReviewStatus(attempts: string[], now: Date, intervals: readonly number[]): ReviewStatus {
+  const listeningCount = Math.min(attempts.length, LISTENING_TARGET);
+  const lastListenedAt = attempts.at(-1) ?? null;
+  const interval = listeningCount < LISTENING_TARGET ? intervals[listeningCount - 1] : undefined;
+  const dueDate = new Date(lastListenedAt && interval ? Date.parse(lastListenedAt) + interval * DAY_MS : NaN);
+  const dueTime = dueDate.getTime();
+  const dueAt = Number.isFinite(dueTime) ? dueDate.toISOString() : null;
+  const overdueDays = dueAt ? Math.max(0, (now.getTime() - dueTime) / DAY_MS) : 0;
+  let state: ReviewState = "unlearned";
+  if (listeningCount === LISTENING_TARGET) state = "completed";
+  else if (overdueDays > 0) state = "overdue";
+  else if (lastListenedAt) state = "upcoming";
+
   return {
-    state, learnedAt: progress.learnedAt, lastReviewedAt, completedReviews, maxReviews,
-    nextReviewNumber: completedReviews + 1, dueDate, daysUntilDue, overdueDays: Math.max(0, -daysUntilDue),
+    state, attempts, listeningCount, lastListenedAt, dueAt, overdueDays,
+    practiceMinutes: PRACTICE_MINUTES.slice(0, listeningCount).reduce<number>((sum, minutes) => sum + minutes, 0),
   };
 }
 
-export function getMostOverdueScenarios(
-  store: LearningProgressStore, scenarioIds: number[], now = new Date(), limit = 3,
-): OverdueScenario[] {
-  return scenarioIds.map((scenarioId) => ({ scenarioId, status: getReviewStatus(store, scenarioId, now) }))
-    .filter((entry) => entry.status.state === "overdue")
-    .sort((a, b) => b.status.overdueDays - a.status.overdueDays || a.scenarioId - b.scenarioId)
-    .slice(0, Math.max(0, limit));
+const statusOrder: Record<ReviewState, number> = { overdue: 0, upcoming: 1, unlearned: 2, completed: 3 };
+
+export function compareReviewStatus(a: ReviewStatus, b: ReviewStatus): number {
+  return statusOrder[a.state] - statusOrder[b.state] ||
+    (a.dueAt && b.dueAt ? Date.parse(a.dueAt) - Date.parse(b.dueAt) : 0);
+}
+
+export function formatOverdueDays(days: number): string {
+  return days > 0 && days < 0.05 ? "少於 0.1" : days.toFixed(1);
 }

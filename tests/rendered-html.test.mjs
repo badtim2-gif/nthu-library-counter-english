@@ -40,6 +40,11 @@ test("server-renders the course shell and PWA metadata", async () => {
   assert.match(html, /manifest\.webmanifest/);
   assert.match(html, /循環播放整個情境/);
   assert.match(html, /循環播放第 1 句/);
+  assert.match(html, /href="#my-learning-progress"/);
+  assert.match(html, /id="my-learning-progress"/);
+  assert.match(html, /記錄一次聽懂/);
+  assert.match(html, /預估練習時間/);
+  assert.match(html, /複習設定/);
   assert.match(html, /素材來源、第三方授權及著作權聲明/);
   assert.match(html, /og\.png/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton/i);
@@ -105,8 +110,8 @@ test("keeps the final app free of starter preview code", async () => {
   assert.match(page, /角色扮演/);
   assert.match(page, /LEARNING_PROGRESS_STORAGE_KEY/);
   assert.match(page, /逾期最久、應優先複習的情境/);
-  assert.match(page, /複習排程設定/);
-  assert.match(page, /這個情境我已學過/);
+  assert.match(page, /我的學習進度/);
+  assert.match(page, /記錄一次聽懂/);
   assert.match(page, /下載全部離線語音/);
   assert.match(page, /changeRolePlayMode\("reader"\)/);
   assert.match(page, /changeRolePlayMode\("librarian"\)/);

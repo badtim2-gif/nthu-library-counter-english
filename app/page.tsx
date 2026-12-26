@@ -15,21 +15,25 @@ import { assetPath, versionedAudioPath } from "./paths";
 import { runPlaybackQueue } from "./playback-loop";
 import { downloadOfflineAudio, hasCompleteOfflineAudio } from "./offline-audio";
 import {
-  clearScenarioProgress,
-  completeScenarioReview,
-  createDefaultLearningProgress,
-  createDefaultReviewSettings,
-  getMostOverdueScenarios,
+  compareReviewStatus,
+  DEFAULT_REVIEW_INTERVALS,
   getReviewStatus,
   LEARNING_PROGRESS_STORAGE_KEY,
+  LEGACY_LEARNING_PROGRESS_STORAGE_KEY,
+  LISTENING_TARGET,
   loadLearningProgress,
-  markScenarioLearned,
-  updateReviewSettings,
+  loadReviewIntervals,
+  REVIEW_SETTINGS_STORAGE_KEY,
+  saveListeningAttempt,
   type LearningProgressStore,
-  type ReviewSettings,
-  type ReviewState,
-  type ReviewStatus,
 } from "./review-progress";
+import LearningProgressPanel, {
+  formatPracticeTime,
+  ProgressTime,
+  reviewStatusLabel,
+  type ProgressFilter,
+} from "./learning-progress-panel";
+import ReviewSettings from "./review-settings";
 import {
   cancelSleepTimer,
   createDefaultSleepTimerStore,
@@ -47,7 +51,6 @@ import {
 
 
 type LessonTab = "dialogue" | "language" | "vocabulary";
-type ReviewSettingsDraft = { maxReviews: number; intervalsDays: string[] };
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
@@ -112,32 +115,7 @@ const roleName: Record<Role, { en: string; zh: string }> = {
 const wordCount = (text: string) =>
   text.replace(/\[[^\]]*]/g, "").trim().split(/\s+/).filter(Boolean).length;
 
-const formatDateTime = (value: string | null) =>
-  value
-    ? new Intl.DateTimeFormat("zh-TW", {
-        year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit",
-      }).format(new Date(value))
-    : "尚無紀錄";
-
-const formatDateKey = (value: string | null) => {
-  if (!value) return "—";
-  const [year, month, day] = value.split("-");
-  return `${year}/${month}/${day}`;
-};
-
-const statusLabel = (status: ReviewStatus) => {
-  if (status.state === "unlearned") return "未學習";
-  if (status.state === "completed") return "已完成";
-  if (status.state === "due") return "今日複習";
-  if (status.state === "overdue") return `逾期 ${status.overdueDays} 日`;
-  return `${status.daysUntilDue} 日後`;
-};
-
-const statusClass: Record<ReviewState, string> = {
-  unlearned: "is-unlearned", upcoming: "is-upcoming", due: "is-due",
-  overdue: "is-overdue", completed: "is-completed",
-};
+const SCENARIO_IDS = scenarios.map(({ id }) => id);
 
 export default function Home() {
   const [scenarioId, setScenarioId] = useState(1);
@@ -162,17 +140,16 @@ export default function Home() {
   const [sleepNow, setSleepNow] = useState(() => Date.now());
   const [sleepAnnouncement, setSleepAnnouncement] = useState("");
 
-  const [learningStore, setLearningStore] = useState<LearningProgressStore>(
-    createDefaultLearningProgress,
-  );
+  const [learningStore, setLearningStore] = useState<LearningProgressStore>({});
   const [learningReady, setLearningReady] = useState(false);
+  const [reviewIntervals, setReviewIntervals] = useState(() => [...DEFAULT_REVIEW_INTERVALS]);
+  const [learningPending, setLearningPending] = useState(false);
+  const learningWritePendingRef = useRef(false);
+  const [progressFeedback, setProgressFeedback] = useState<{
+    scenarioId: number; message: string; error: boolean;
+  } | null>(null);
+  const [progressFilter, setProgressFilter] = useState<ProgressFilter>("all");
   const [currentTime, setCurrentTime] = useState(() => new Date());
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsDraft, setSettingsDraft] = useState<ReviewSettingsDraft>(() => ({
-    maxReviews: 10,
-    intervalsDays: createDefaultReviewSettings().intervalsDays.map(String),
-  }));
-  const [settingsError, setSettingsError] = useState("");
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -197,31 +174,39 @@ export default function Home() {
     ? new Intl.DateTimeFormat("zh-TW", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(sleepTimer.expiresAt))
     : "";
 
-  const reviewStatuses = useMemo(
-    () => new Map(scenarios.map((item) => [item.id, getReviewStatus(learningStore, item.id, currentTime)])),
-    [currentTime, learningStore],
-  );
-  const currentReviewStatus = reviewStatuses.get(scenario.id) ??
-    getReviewStatus(learningStore, scenario.id, currentTime);
-  const learnedCount = [...reviewStatuses.values()].filter((status) => status.state !== "unlearned").length;
-  const dueCount = [...reviewStatuses.values()].filter((status) => status.state === "due").length;
-  const overdueCount = [...reviewStatuses.values()].filter((status) => status.state === "overdue").length;
-  const mostOverdue = useMemo(
-    () => getMostOverdueScenarios(learningStore, scenarios.map((item) => item.id), currentTime, 3),
-    [currentTime, learningStore],
-  );
+  const { progressRows, reviewStatuses } = useMemo(() => {
+    const rows = scenarios.map((item) => ({
+      scenario: item,
+      status: getReviewStatus(learningStore[item.id] ?? [], currentTime, reviewIntervals),
+    }));
+    return {
+      progressRows: rows.sort((a, b) => compareReviewStatus(a.status, b.status) || a.scenario.id - b.scenario.id),
+      reviewStatuses: new Map(rows.map(({ scenario: item, status }) => [item.id, status])),
+    };
+  }, [currentTime, learningStore, reviewIntervals]);
+  const currentReviewStatus = reviewStatuses.get(scenario.id) ?? getReviewStatus([], currentTime, reviewIntervals);
+  const startedCount = progressRows.filter(({ status }) => status.state !== "unlearned").length;
+  const completedCount = progressRows.filter(({ status }) => status.state === "completed").length;
+  const overdueRows = progressRows.filter(({ status }) => status.state === "overdue");
 
   useEffect(() => {
-    try {
-      setLearningStore(loadLearningProgress(window.localStorage.getItem(LEARNING_PROGRESS_STORAGE_KEY)));
-    } catch {
-      setLearningStore(createDefaultLearningProgress());
-    } finally {
-      setLearningReady(true);
-    }
+    const refreshProgress = () => {
+      try {
+        const storage = window.localStorage;
+        setLearningStore(loadLearningProgress(storage, SCENARIO_IDS));
+        setReviewIntervals(loadReviewIntervals(storage));
+      } catch {
+        // The lesson stays available when the browser blocks local storage.
+      } finally {
+        setLearningReady(true);
+      }
+    };
+    refreshProgress();
     const sync = (event: StorageEvent) => {
-      if (event.key === LEARNING_PROGRESS_STORAGE_KEY) {
-        setLearningStore(loadLearningProgress(event.newValue));
+      if (event.key === null || event.key === LEGACY_LEARNING_PROGRESS_STORAGE_KEY ||
+          event.key === REVIEW_SETTINGS_STORAGE_KEY ||
+          event.key.startsWith(LEARNING_PROGRESS_STORAGE_KEY)) {
+        refreshProgress();
       }
     };
     window.addEventListener("storage", sync);
@@ -281,15 +266,6 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!learningReady) return;
-    try {
-      window.localStorage.setItem(LEARNING_PROGRESS_STORAGE_KEY, JSON.stringify(learningStore));
-    } catch {
-      // Storage limits or private mode must not block the course.
-    }
-  }, [learningReady, learningStore]);
-
-  useEffect(() => {
     const refreshTime = () => setCurrentTime(new Date());
     const timer = window.setInterval(refreshTime, 60_000);
     document.addEventListener("visibilitychange", refreshTime);
@@ -298,15 +274,6 @@ export default function Home() {
       document.removeEventListener("visibilitychange", refreshTime);
     };
   }, []);
-
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSettingsOpen(false);
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [settingsOpen]);
 
   const ensureAudioContext = useCallback(() => {
     if (audioContextRef.current && audioContextRef.current.state !== "closed") {
@@ -765,12 +732,12 @@ export default function Home() {
     setTab(nextTab);
   };
 
-  const changeScenario = (id: number) => {
+  const changeScenario = (id: number, scrollToTop = true) => {
     stop("尚未播放");
     setScenarioId(id);
     setTab("dialogue");
     setRevealed(new Set());
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (scrollToTop) window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const changeRolePlayMode = (mode: RolePlayMode) => {
@@ -812,65 +779,35 @@ export default function Home() {
     }
   };
 
-  const toggleScenarioLearned = (id: number, checked: boolean) => {
-    if (!checked && !window.confirm("取消後會清除此情境的首次學習與全部複習紀錄，確定要繼續嗎？")) {
-      return;
-    }
-    const now = new Date();
-    setLearningStore((current) =>
-      checked ? markScenarioLearned(current, id, now) : clearScenarioProgress(current, id),
-    );
-    setCurrentTime(now);
-  };
-
-  const completeReview = (id: number) => {
-    const now = new Date();
-    const status = getReviewStatus(learningStore, id, now);
-    if (status.state === "upcoming" && !window.confirm(
-      `第 ${status.nextReviewNumber} 次複習尚未到期。若提前完成，下一次會從今天重新起算，確定要繼續嗎？`,
-    )) {
-      return;
-    }
-    setLearningStore((current) => completeScenarioReview(current, id, now));
-    setCurrentTime(now);
-  };
-
-  const openReviewSettings = () => {
-    setSettingsDraft({
-      maxReviews: learningStore.settings.maxReviews,
-      intervalsDays: learningStore.settings.intervalsDays.map(String),
-    });
-    setSettingsError("");
-    setSettingsOpen(true);
-  };
-
-  const restoreDefaultSettings = () => {
-    const defaults = createDefaultReviewSettings();
-    setSettingsDraft({
-      maxReviews: defaults.maxReviews,
-      intervalsDays: defaults.intervalsDays.map(String),
-    });
-    setSettingsError("");
-  };
-
-  const saveReviewSettings = () => {
-    const intervalsDays = settingsDraft.intervalsDays.map((value) => Number(value));
-    const validIntervals =
-      intervalsDays.length === 10 &&
-      settingsDraft.intervalsDays.every((value) => /^\d+$/.test(value.trim())) &&
-      intervalsDays.every((value) => Number.isSafeInteger(value) && value > 0);
-    if (!validIntervals) {
-      setSettingsError("10 次等待天數都必須是大於 0 的整數。");
-      return;
-    }
-    const settings: ReviewSettings = {
-      maxReviews: settingsDraft.maxReviews,
-      intervalsDays,
-    };
-    setLearningStore((current) => updateReviewSettings(current, settings));
+  const saveReviewSettings = (intervals: number[]) => {
+    window.localStorage.setItem(REVIEW_SETTINGS_STORAGE_KEY, JSON.stringify(intervals));
+    setReviewIntervals(intervals);
     setCurrentTime(new Date());
-    setSettingsOpen(false);
-    setSettingsError("");
+  };
+
+  const updateListeningProgress = async (id: number, action: "record" | "undo") => {
+    if (learningWritePendingRef.current) return;
+    learningWritePendingRef.current = true;
+    setLearningPending(true);
+    setProgressFeedback(null);
+    const now = new Date();
+    const save = () => saveListeningAttempt(window.localStorage, id, action, now);
+    try {
+      const { attempts, changed } = navigator.locks
+        ? await navigator.locks.request(LEARNING_PROGRESS_STORAGE_KEY + id, save)
+        : save();
+      setLearningStore((current) => ({ ...current, [id]: attempts }));
+      setCurrentTime(new Date());
+      const message = action === "record"
+        ? (changed ? "已記錄這次聽懂。" : "這個單元已達 10 次。")
+        : (changed ? "已撤銷最後一筆。" : "目前沒有可撤銷的紀錄。");
+      setProgressFeedback({ scenarioId: id, message, error: false });
+    } catch {
+      setProgressFeedback({ scenarioId: id, message: "這次沒有存成功，請確認瀏覽器允許儲存資料後再試。", error: true });
+    } finally {
+      learningWritePendingRef.current = false;
+      setLearningPending(false);
+    }
   };
 
   const toggleReveal = (index: number) => {
@@ -963,46 +900,40 @@ export default function Home() {
       <section className="scenario-strip" aria-labelledby="scenario-heading">
         <div className="section-heading">
           <div><p className="section-label">LEARNING MAP</p><h2 id="scenario-heading">{scenarios.length} 個櫃台任務</h2></div>
-          <button className="settings-trigger" onClick={openReviewSettings}>⚙ 複習設定</button>
+          <nav aria-label="學習導覽" className="learning-navigation">
+            <ReviewSettings intervals={reviewIntervals} disabled={!learningReady} onSave={saveReviewSettings} />
+            <a className="progress-nav-link" href="#my-learning-progress">我的學習進度</a>
+          </nav>
         </div>
 
         <div className="progress-overview" aria-label="學習進度摘要">
-          <div><strong>{learnedCount}</strong><span>已學習／{scenarios.length}</span></div>
-          <div><strong>{dueCount}</strong><span>今日待複習</span></div>
-          <div className={overdueCount > 0 ? "has-overdue" : ""}><strong>{overdueCount}</strong><span>逾期未複習</span></div>
+          <div><strong>{startedCount}</strong><span>已開始／{scenarios.length}</span></div>
+          <div><strong>{completedCount}</strong><span>已完成</span></div>
+          <div className={overdueRows.length > 0 ? "has-overdue" : ""}><strong>{overdueRows.length}</strong><span>逾期未複習</span></div>
         </div>
 
-        <section className={`overdue-reminder ${mostOverdue.length > 0 ? "has-items" : ""}`} aria-labelledby="overdue-heading">
-          <div>
-            <p className="section-label">REVIEW PRIORITY</p>
-            <h3 id="overdue-heading">逾期最久、應優先複習的情境</h3>
-          </div>
-          {mostOverdue.length > 0 ? (
+        <section className={overdueRows.length > 0 ? "overdue-reminder has-items" : "overdue-reminder"} aria-labelledby="overdue-heading">
+          <h3 id="overdue-heading">逾期最久、應優先複習的情境</h3>
+          {overdueRows.length > 0 ? (
             <ol>
-              {mostOverdue.map(({ scenarioId: overdueId, status }, index) => {
-                const item = scenarios.find((candidate) => candidate.id === overdueId);
-                if (!item) return null;
-                return (
-                  <li key={overdueId}>
-                    <button onClick={() => changeScenario(overdueId)}>
-                      <span className="overdue-rank">{index + 1}</span>
-                      <span><strong>{String(overdueId).padStart(2, "0")} {item.shortTitle}</strong><small>第 {status.nextReviewNumber} 次複習</small></span>
-                      <em>逾期 {status.overdueDays} 日</em>
-                    </button>
-                  </li>
-                );
-              })}
+              {overdueRows.slice(0, 3).map(({ scenario: item, status }, index) => (
+                <li key={item.id}>
+                  <button type="button" onClick={() => changeScenario(item.id)}>
+                    <span className="overdue-rank">{index + 1}</span>
+                    <span><strong>{String(item.id).padStart(2, "0")} {item.shortTitle}</strong><small>已聽懂 {status.listeningCount} 次</small></span>
+                    <em>{reviewStatusLabel(status)}</em>
+                  </button>
+                </li>
+              ))}
             </ol>
           ) : (
-            <p className="overdue-empty">目前沒有逾期複習，請繼續保持。</p>
+            <p className="overdue-empty">目前沒有逾期複習。</p>
           )}
         </section>
 
         <div className="scenario-list">
           {scenarios.map((item) => {
-            const status = reviewStatuses.get(item.id) ??
-              getReviewStatus(learningStore, item.id, currentTime);
-            const learned = status.state !== "unlearned";
+            const status = reviewStatuses.get(item.id) ?? getReviewStatus([], currentTime, reviewIntervals);
             return (
               <div className="scenario-tile" key={item.id}>
                 <button
@@ -1012,24 +943,15 @@ export default function Home() {
                 >
                   <span className="scenario-number">{String(item.id).padStart(2, "0")}</span>
                   <span className="scenario-title">{item.shortTitle}</span>
-                  <small className={`scenario-status ${statusClass[status.state]}`}>{statusLabel(status)}</small>
+                  <small className={"scenario-status is-" + status.state}>{reviewStatusLabel(status)}</small>
                 </button>
-                <label className="scenario-learned">
-                  <input
-                    type="checkbox"
-                    checked={learned}
-                    onChange={(event) => toggleScenarioLearned(item.id, event.target.checked)}
-                    aria-label={`將情境 ${item.id} ${item.shortTitle}標記為已學過`}
-                  />
-                  <span>已學過</span>
-                </label>
               </div>
             );
           })}
         </div>
       </section>
 
-      <section className="lesson-layout">
+      <section id="lesson" className="lesson-layout" tabIndex={-1} aria-label="目前情境教材">
         <aside className="lesson-aside">
           <p className="section-label">CURRENT LESSON</p>
           <div className="lesson-number">{String(scenario.id).padStart(2, "0")}</div>
@@ -1038,40 +960,34 @@ export default function Home() {
           <div className="progress-card">
             <div className="progress-card__heading">
               <strong>學習與複習紀錄</strong>
-              <span className={`review-badge ${statusClass[currentReviewStatus.state]}`}>
-                {statusLabel(currentReviewStatus)}
+              <span className={"review-badge is-" + currentReviewStatus.state}>
+                {reviewStatusLabel(currentReviewStatus)}
               </span>
             </div>
-            <label className="learned-toggle">
-              <input
-                type="checkbox"
-                checked={currentReviewStatus.state !== "unlearned"}
-                onChange={(event) => toggleScenarioLearned(scenario.id, event.target.checked)}
-              />
-              <span>這個情境我已學過</span>
-            </label>
-            {currentReviewStatus.state === "unlearned" ? (
-              <p>勾選後會記錄目前時間，並依設定安排第一次複習。</p>
-            ) : (
-              <>
-                <dl>
-                  <div><dt>首次學習</dt><dd>{formatDateTime(currentReviewStatus.learnedAt)}</dd></div>
-                  <div><dt>已完成複習</dt><dd>{currentReviewStatus.completedReviews} 次</dd></div>
-                  <div><dt>最近一次複習</dt><dd>{formatDateTime(currentReviewStatus.lastReviewedAt)}</dd></div>
-                  <div><dt>下一次日期</dt><dd>{formatDateKey(currentReviewStatus.dueDate)}</dd></div>
-                </dl>
-                {currentReviewStatus.state === "completed" ? (
-                  <p className="progress-complete">
-                    {currentReviewStatus.maxReviews === 0
-                      ? "目前設定為不安排複習。"
-                      : `已達目前設定的 ${currentReviewStatus.maxReviews} 次複習上限。`}
-                  </p>
-                ) : (
-                  <button className="review-complete-button" onClick={() => completeReview(scenario.id)}>
-                    {currentReviewStatus.state === "upcoming" ? "提前完成" : "完成"}第 {currentReviewStatus.nextReviewNumber} 次複習
-                  </button>
-                )}
-              </>
+            <dl aria-live="polite">
+              <div><dt>已聽懂</dt><dd>{currentReviewStatus.listeningCount}／{LISTENING_TARGET} 次</dd></div>
+              <div><dt>下次複習</dt><dd><ProgressTime value={currentReviewStatus.dueAt} /></dd></div>
+              <div><dt>預估練習時間</dt><dd>{formatPracticeTime(currentReviewStatus.practiceMinutes)}</dd></div>
+            </dl>
+            <div className="progress-card__actions">
+              {currentReviewStatus.state !== "completed" && (
+                <button type="button" className="review-complete-button" disabled={!learningReady || learningPending}
+                  onClick={() => void updateListeningProgress(scenario.id, "record")}>
+                  記錄一次聽懂
+                </button>
+              )}
+              {currentReviewStatus.attempts.length > 0 && (
+                <button type="button" className="review-undo-button" disabled={learningPending}
+                  onClick={() => void updateListeningProgress(scenario.id, "undo")}>
+                  撤銷最後一筆
+                </button>
+              )}
+            </div>
+            {progressFeedback?.scenarioId === scenario.id && (
+              <p role={progressFeedback.error ? "alert" : "status"}
+                className={progressFeedback.error ? "progress-card__error" : undefined}>
+                {progressFeedback.message}
+              </p>
             )}
           </div>
           <div className="mode-card">
@@ -1327,77 +1243,12 @@ export default function Home() {
         </article>
       </section>
 
-      {settingsOpen && (
-        <div
-          className="settings-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSettingsOpen(false);
-          }}
-        >
-          <section
-            className="settings-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="review-settings-title"
-            aria-describedby="review-settings-note"
-          >
-            <div className="settings-modal__heading">
-              <div>
-                <p className="section-label">REVIEW SETTINGS</p>
-                <h2 id="review-settings-title">複習排程設定</h2>
-              </div>
-              <button autoFocus onClick={() => setSettingsOpen(false)} aria-label="關閉複習設定">×</button>
-            </div>
-            <p id="review-settings-note" className="settings-note">
-              此設定套用全部 {scenarios.length} 個情境。修改後會保留完成紀錄，並立即重新計算下一次日期。
-            </p>
-            <form onSubmit={(event) => { event.preventDefault(); saveReviewSettings(); }}>
-              <label className="max-reviews-field">
-                <span>完成幾次後不再複習</span>
-                <select
-                  value={settingsDraft.maxReviews}
-                  onChange={(event) => setSettingsDraft((current) => ({
-                    ...current, maxReviews: Number(event.target.value),
-                  }))}
-                >
-                  {Array.from({ length: 11 }, (_, count) => (
-                    <option key={count} value={count}>{count} 次{count === 0 ? "（不安排複習）" : ""}</option>
-                  ))}
-                </select>
-              </label>
-              <fieldset>
-                <legend>每次複習前的等待天數</legend>
-                <div className="interval-grid">
-                  {settingsDraft.intervalsDays.map((value, index) => (
-                    <label key={index}>
-                      <span>第 {index + 1} 次</span>
-                      <div><input
-                        type="number"
-                        min="1"
-                        step="1"
-                        inputMode="numeric"
-                        value={value}
-                        onChange={(event) => setSettingsDraft((current) => ({
-                          ...current,
-                          intervalsDays: current.intervalsDays.map((entry, entryIndex) =>
-                            entryIndex === index ? event.target.value : entry
-                          ),
-                        }))}
-                        aria-label={`第 ${index + 1} 次複習等待天數`}
-                      /><span>日</span></div>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              {settingsError && <p className="settings-error" role="alert">{settingsError}</p>}
-              <div className="settings-actions">
-                <button type="button" onClick={restoreDefaultSettings}>恢復預設值</button>
-                <button type="submit" className="button button--primary">儲存並重新計算</button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
+      <LearningProgressPanel
+        rows={progressRows}
+        filter={progressFilter}
+        onFilterChange={setProgressFilter}
+        onOpenLesson={(id) => changeScenario(id, false)}
+      />
 
       <footer className="site-footer">
         <div><strong>NTHU Library Counter English Lab</strong><p>國立清華大學圖書館櫃台英語教學練習</p></div>
